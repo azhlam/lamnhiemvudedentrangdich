@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:search" content="AzhLam, trang mở khóa link qua 3 nhiệm vụ: follow TikTok, thả tim video và vào Discord. Giao diện tối, có thẻ màu theo thương hiệu, thanh tiến độ và đếm ngược trước khi mở link.">
+<title>AzhLam</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0b0f;
+    --card: #15151c;
+    --card-hi: #1c1c26;
+    --line: #262631;
+    --text: #f5f5f7;
+    --muted: #8e8e9a;
+    --ok: #34d399;
+    --fail: #f87171;
+    --tiktok: linear-gradient(135deg, #25f4ee, #fe2c55);
+    --like: linear-gradient(135deg, #fe2c55, #ff7a45);
+    --discord: linear-gradient(135deg, #5865f2, #7c8cff);
+  }
+  html, body { min-height: 100%; background: var(--bg); }
+  body {
+    color: var(--text);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid; place-items: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 28px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection { background: var(--text); color: var(--bg); }
+
+  .card { width: 100%; max-width: 420px; animation: enter .55s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .hero { text-align: center; margin-bottom: 26px; }
+  .badge {
+    width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 20px;
+    display: grid; place-items: center;
+    background: var(--card-hi); border: 1px solid var(--line);
+  }
+  .badge svg { width: 28px; height: 28px; fill: var(--text); }
+  h1 {
+    font-size: clamp(3.2rem, 15vw, 4.8rem); font-weight: 900; letter-spacing: -.04em; line-height: 1;
+    background: linear-gradient(90deg, #25f4ee, #fe2c55, #ff7a45, #25f4ee);
+    background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: flow 6s linear infinite;
+  }
+  @keyframes flow { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+  .subtitle { margin-top: 8px; font-size: .95rem; color: var(--muted); line-height: 1.5; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 24px 0 22px; }
+  .steps span {
+    height: 6px; border-radius: 6px; background: var(--line);
+    transition: background .4s ease;
+  }
+  .steps span.on { background: var(--ok); }
+  .progress-text {
+    display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted);
+    margin: -10px 0 20px; font-variant-numeric: tabular-nums;
+  }
+  .progress-text strong { color: var(--text); }
+
+  .task {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px; margin-bottom: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    color: inherit; text-decoration: none; cursor: pointer; user-select: none;
+    position: relative; outline: none;
+    transition: transform .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .task:hover { background: var(--card-hi); transform: translateY(-1px); }
+  .task:active { transform: scale(.99); }
+  .task:focus-visible { box-shadow: 0 0 0 2px var(--text); }
+
+  .task-icon {
+    flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px;
+    display: grid; place-items: center;
+  }
+  .task-icon svg { width: 22px; height: 22px; fill: #fff; }
+  .task[data-task="tiktok"] .task-icon { background: var(--tiktok); }
+  .task[data-task="like"] .task-icon { background: var(--like); }
+  .task[data-task="discord"] .task-icon { background: var(--discord); }
+
+  .task-text { flex: 1; min-width: 0; }
+  .task-title { font-weight: 650; font-size: .98rem; }
+  .task-desc { font-size: .82rem; color: var(--muted); margin-top: 3px; }
+
+  .task-check {
+    flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid #3a3a46; display: grid; place-items: center;
+    transition: all .3s ease; position: relative;
+  }
+  .task-check svg {
+    width: 14px; height: 14px; fill: none; stroke: #0b0b0f;
+    stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+    opacity: 0; transform: scale(.4); transition: all .3s ease;
+  }
+
+  .task.done { border-color: rgba(52,211,153,.35); }
+  .task.done .task-check { background: var(--ok); border-color: var(--ok); }
+  .task.done .task-check svg { opacity: 1; transform: scale(1); }
+  .task.done .task-title { color: var(--muted); }
+  .task.done .task-desc { color: var(--ok); }
+  .task.done .task-desc::after { content: " · Đã xong"; }
+
+  .task.checking { pointer-events: none; border-color: #3a3a46; }
+  .task.checking .task-check { border-color: var(--text); }
+  .task.checking .task-check::after {
+    content: ""; position: absolute; inset: -2px; border-radius: 50%;
+    border: 2px solid transparent; border-top-color: var(--text);
+    animation: spin .8s linear infinite;
+  }
+  .task.checking .task-desc { color: var(--text); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .task.failed { animation: shake .4s; border-color: rgba(248,113,113,.5); }
+  .task.failed .task-check { border-color: var(--fail); }
+  .task.failed .task-check svg { display: none; }
+  .task.failed .task-check::before {
+    content: "!"; position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--fail); font-weight: 800; font-size: .95rem;
+  }
+  .task.failed .task-desc { color: var(--fail); }
+  .task.failed .task-desc::after { content: " · Làm đủ rồi bấm lại"; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+  #unlockBtn {
+    display: block; width: 100%; margin-top: 16px; padding: 16px;
+    border-radius: 16px; background: var(--text); color: var(--bg);
+    font: inherit; font-weight: 750; font-size: 1rem; text-align: center; text-decoration: none;
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .4s ease, transform .4s ease, filter .2s ease;
+  }
+  #unlockBtn.show { opacity: 1; transform: none; pointer-events: auto; }
+  #unlockBtn:hover { filter: brightness(.94); }
+  #unlockBtn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  #unlockBtn.wait { pointer-events: none; opacity: .5; cursor: default; }
+
+  .footer { text-align: center; margin-top: 22px; font-size: .8rem; color: var(--muted); }
+
+  .toast {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); left: 50%;
+    transform: translate(-50%, 80px);
+    background: var(--text); color: var(--bg);
+    padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: .9rem;
+    opacity: 0; transition: all .35s ease;
+    z-index: 999; pointer-events: none; white-space: nowrap; max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main class="card">
+  <header class="hero">
+    <div class="badge">
+      <svg viewBox="0 0 24 24"><path d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3H9z"/></svg>
+    </div>
+    <h1>AzhLam</h1>
+    <p class="subtitle">Làm đủ 3 nhiệm vụ bên dưới để mở link chính.</p>
+  </header>
+
+  <div class="steps" aria-hidden="true">
+    <span id="s1"></span><span id="s2"></span><span id="s3"></span>
+  </div>
+  <div class="progress-text">
+    <span>Tiến độ</span>
+    <strong id="progressText">0 / 3</strong>
+  </div>
+
+  <a class="task" data-task="tiktok"
+     href="https://www.tiktok.com/@melon.frog_"
+     target="_blank" rel="noopener noreferrer"
+     onclick="handleClick(event,'tiktok')">
+    <div class="task-icon"><svg viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg></div>
+    <div class="task-text">
+      <div class="task-title">Follow TikTok</div>
+      <div class="task-desc">@melon.frog_</div>
+    </div>
+    <div class="task-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+  </a>
+
+  <a class="task" data-task="like"
+     href="https://www.tiktok.com/@melon.frog_"
+     target="_blank" rel="noopener noreferrer"
+     onclick="handleClick(event,'like')">
+    <div class="task-icon"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div>
+    <div class="task-text">
+      <div class="task-title">Thả tim 3 video mới nhất</div>
+      <div class="task-desc">Ủng hộ mình bằng một lượt tim</div>
+    </div>
+    <div class="task-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+  </a>
+
+  <a class="task" data-task="discord"
+     href="https://discord.gg/qycypeyTDG"
+     target="_blank" rel="noopener noreferrer"
+     onclick="handleClick(event,'discord')">
+    <div class="task-icon"><svg viewBox="0 0 24 24"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.04.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.955 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></div>
+    <div class="task-text">
+      <div class="task-title">Vào server Discord</div>
+      <div class="task-desc">Tham gia cộng đồng của mình</div>
+    </div>
+    <div class="task-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+  </a>
+
+  <a id="unlockBtn" href="https://link-chinh-cua-ban.com" target="_blank" rel="noopener noreferrer">
+    Mở link chính
+  </a>
+
+  <p class="footer">Cảm ơn bạn đã ủng hộ</p>
+</main>
+
+<script>
+  const KEYS = ['tiktok', 'like', 'discord'];
+  const STORAGE_KEY = 'gate_progress_v3';
+  const MIN_WAIT_MS = 7000;
+  const BOUNCE_MS = 2500;
+  const COUNTDOWN_S = 10;
+
+  const OK_MSG = {
+    tiktok: 'Đã follow TikTok',
+    like: 'Đã thả tim video',
+    discord: 'Đã vào Discord'
+  };
+
+  let state = { tiktok: false, like: false, discord: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    KEYS.forEach(k => { if (saved[k]) state[k] = true; });
+  } catch (e) {}
+
+  let toastTimer;
+  function showToast(msg) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function render() {
+    KEYS.forEach(k => {
+      const el = document.querySelector('.task[data-task="' + k + '"]');
+      if (el) {
+        el.classList.remove('checking', 'failed');
+        if (state[k]) el.classList.add('done');
+      }
+    });
+    const done = KEYS.filter(k => state[k]).length;
+    document.getElementById('progressText').textContent = done + ' / 3';
+    KEYS.forEach((k, i) => {
+      document.getElementById('s' + (i + 1)).classList.toggle('on', !!state[k]);
+    });
+    if (done === 3) startCountdown();
+  }
+
+  let countdownTimer;
+  function startCountdown() {
+    const btn = document.getElementById('unlockBtn');
+    if (btn.classList.contains('show')) return;
+    let left = COUNTDOWN_S;
+    btn.classList.add('show', 'wait');
+    btn.textContent = 'Mở link sau ' + left + 's';
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+      left--;
+      if (left > 0) {
+        btn.textContent = 'Mở link sau ' + left + 's';
+        return;
+      }
+      clearInterval(countdownTimer);
+      btn.textContent = 'Mở link chính';
+      btn.classList.remove('wait');
+    }, 1000);
+  }
+
+  let pending = null;
+
+  function handleClick(event, key) {
+    if (state[key]) return;
+    if (pending) return;
+    const el = event.currentTarget;
+    el.classList.add('checking');
+    el.classList.remove('failed');
+    pending = { key, el, startTime: Date.now(), hiddenAt: null };
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!pending) return;
+
+    if (document.visibilityState === 'hidden') {
+      pending.hiddenAt = Date.now();
+      return;
+    }
+
+    if (document.visibilityState === 'visible') {
+      if (!pending.hiddenAt) return;
+      const away = Date.now() - pending.hiddenAt;
+      if (away < BOUNCE_MS) {
+        pending.hiddenAt = null;
+        return;
+      }
+      const { key, el } = pending;
+      pending = null;
+      el.classList.remove('checking');
+
+      if (away >= MIN_WAIT_MS) {
+        state[key] = true;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        render();
+        showToast(OK_MSG[key]);
+      } else {
+        el.classList.add('failed');
+        setTimeout(() => el.classList.remove('failed'), 2500);
+      }
+    }
+  });
+
+  setInterval(() => {
+    if (pending && !pending.hiddenAt && Date.now() - pending.startTime > 3000) {
+      const el = pending.el;
+      pending = null;
+      el.classList.remove('checking');
+    }
+  }, 1000);
+
+  render();
+</script>
+</body>
+</html>
